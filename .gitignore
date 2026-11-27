@@ -1,0 +1,11 @@
+data/
+*.pt
+*.pth
+*.npy
+*.npz
+*.mat
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+.venv/
+wandb/
