@@ -4,14 +4,6 @@ Team 12 · Project 4 · Due **Mon Dec 7, 11:59 pm ET**
 
 Align bird images, text descriptions and attribute vectors in one shared space, then name species the model never saw in training.
 
-## Plan
-
-| Part | What | Owner |
-|---|---|---|
-| Data + linear baseline | Load CUB, Reed descriptions, xlsa17 split and ResNet-101 features; PCA + CCA | TBD |
-| Text models | LSTM and bag-of-words encoders with InfoNCE; LSTM with MSE | TBD |
-| Attributes + evaluation | Attribute MLP (class-level contrastive); top-1, P@50, R@1/5/10; ablations | TBD |
-
 ## Data (not committed)
 
 - CUB-200-2011: https://data.caltech.edu/records/65de6-vp158/files/CUB_200_2011.tgz
