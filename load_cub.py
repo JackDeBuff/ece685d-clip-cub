@@ -1,13 +1,14 @@
 """Load CUB for the zero-shot experiments: one aligned record per image.
 
 For each of the 11,788 images this gives its ResNet-101 feature vector, class
-name, split and ten text descriptions.
+name, split, ten text descriptions and its class's attribute vector.
 
     from load_cub import load_cub
 
     cub = load_cub()
     train = cub.splits == "train"
     X, y, text = cub.features[train], cub.labels[train], cub.descriptions[train]
+    A = cub.class_attributes[y]  # attribute vector of each training image's class
     cub[0]  # one image as a dict
 
 Run `python load_cub.py` to load everything and print a summary.
@@ -15,10 +16,11 @@ Run `python load_cub.py` to load everything and print a summary.
 Files read, all under data/ (sources are listed in README.md):
 
     xlsa17/data/CUB/res101.mat                 features, image_files, labels
-    xlsa17/data/CUB/att_splits.mat             allclasses_names, split indices
+    xlsa17/data/CUB/att_splits.mat             allclasses_names, att, split indices
     cvpr2016_cub/text_c10/<class>/<image>.txt  ten descriptions per image
 
-Features are returned exactly as stored: nothing is normalized or fitted here.
+Features and attributes are returned exactly as stored: nothing is normalized
+or fitted here.
 
 Requires numpy and scipy.
 """
@@ -60,6 +62,7 @@ class CubData:
     splits: np.ndarray  # (N,) str, a key of SPLIT_FIELDS
     descriptions: np.ndarray  # (N, 10) object array of str
     classes: list[str]  # allclasses_names; a class's label is its position here
+    class_attributes: np.ndarray  # (C, 312) float32, one unit-norm row per class in `classes`
 
     def __len__(self) -> int:
         return len(self.image_paths)
@@ -71,6 +74,7 @@ class CubData:
             "class_name": str(self.class_names[i]),
             "split": str(self.splits[i]),
             "descriptions": list(self.descriptions[i]),
+            "attributes": self.class_attributes[self.labels[i]],
         }
 
 
@@ -95,6 +99,11 @@ def load_cub(data_dir: Path | str = DATA_DIR) -> CubData:
     if labels.min() < 0 or labels.max() >= len(classes):
         raise ValueError("res101.mat labels fall outside allclasses_names")
     class_names = np.array(classes)[labels]
+
+    # Stored (312, C), columns in allclasses_names order.
+    class_attributes = np.ascontiguousarray(att["att"].T, dtype=np.float32)
+    if len(class_attributes) != len(classes):
+        raise ValueError("att_splits.mat has a different number of attribute vectors and classes")
 
     splits = np.full(n, "", dtype="U11")
     times_assigned = np.zeros(n, dtype=np.int64)
@@ -141,6 +150,7 @@ def load_cub(data_dir: Path | str = DATA_DIR) -> CubData:
         splits=splits,
         descriptions=descriptions,
         classes=classes,
+        class_attributes=class_attributes,
     )
 
 
@@ -164,7 +174,8 @@ def main() -> None:
 
     print(
         f"{len(cub)} images | features {cub.features.shape} {cub.features.dtype} | "
-        f"{len(cub.classes)} classes | descriptions {cub.descriptions.shape}"
+        f"{len(cub.classes)} classes | descriptions {cub.descriptions.shape} | "
+        f"class attributes {cub.class_attributes.shape}"
     )
     for split in SPLIT_FIELDS:
         mask = cub.splits == split
