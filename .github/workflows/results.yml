@@ -1,0 +1,34 @@
+name: Update RESULTS.md
+
+on:
+  push:
+    branches: [main]
+    paths: ["runs/**", "tools/make_results.py", ".github/workflows/results.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: results
+  cancel-in-progress: false
+
+jobs:
+  results:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build RESULTS.md
+        run: python3 tools/make_results.py
+      - name: Commit if changed
+        run: |
+          git add RESULTS.md
+          if git diff --cached --quiet; then echo "RESULTS.md unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update RESULTS.md"
+          for i in 1 2 3; do
+            git pull --rebase -q origin main && git push -q && exit 0
+            sleep 5
+          done
+          exit 1

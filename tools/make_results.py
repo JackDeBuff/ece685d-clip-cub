@@ -1,0 +1,216 @@
+"""Build RESULTS.md from the run files in runs/ (standard library only).
+
+    python tools/make_results.py              # writes RESULTS.md
+    python tools/make_results.py --stdout     # prints it instead
+
+GitHub Actions runs this on every push that touches runs/. The notebook calls build_markdown() to show the
+same tables. Numbers are percentages, mean ± std over seeds.
+"""
+
+import argparse
+import json
+import statistics
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+MODELS = {
+    "m1": "PCA + CCA, descriptions",
+    "m2": "PCA + CCA, attributes",
+    "m3": "LSTM + InfoNCE",
+    "m4": "LSTM + MSE (fixed target)",
+    "m5": "BoW + InfoNCE",
+    "m6": "Attribute MLP + class-level",
+    "a1": "LSTM + multi-positive InfoNCE",
+}
+METRICS = ["top1", "p50", "r1", "r5", "r10", "seen_top1"]
+HEAD = ["top-1", "P@50", "R@1", "R@5", "R@10", "seen top-1"]
+
+
+def load_runs(runs_dir):
+    """All run files; if the same run was done twice (two people), keep the latest."""
+    latest = {}
+    for p in sorted(Path(runs_dir).glob("*.json")):
+        r = json.loads(p.read_text())
+        if r["name"] not in latest or r["time"] > latest[r["name"]]["time"]:
+            latest[r["name"]] = r
+    return list(latest.values())
+
+
+def config_key(r):
+    return json.dumps({k: v for k, v in r["config"].items() if k not in ("seed", "epochs")}, sort_keys=True)
+
+
+def group(runs):
+    """(model, config without seed) -> list of runs."""
+    g = defaultdict(list)
+    for r in runs:
+        g[(r["model"], config_key(r))].append(r)
+    return g
+
+
+def stat(rs, metric):
+    vals = [r["metrics"][metric] * 100 for r in rs if r["metrics"].get(metric) is not None]
+    if not vals:
+        return None
+    return statistics.mean(vals), (statistics.stdev(vals) if len(vals) > 1 else 0.0)
+
+
+def fmt(s):
+    if s is None:
+        return "N/A"
+    return f"{s[0]:.1f} ± {s[1]:.1f}" if s[1] else f"{s[0]:.1f}"
+
+
+def short_config(cfg):
+    c = {k: v for k, v in json.loads(cfg).items()}
+    return ", ".join(f"{k}={v:g}" if isinstance(v, (int, float)) else f"{k}={v}" for k, v in c.items())
+
+
+def table(header, rows):
+    out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    out += ["| " + " | ".join(str(x) for x in row) + " |" for row in rows]
+    return "\n".join(out)
+
+
+def full_data(cfg):
+    c = json.loads(cfg)
+    return c.get("n_desc", 10) == 10 and c.get("img_frac", 1.0) == 1.0
+
+
+def metric_row(rs):
+    return [fmt(stat(rs, m)) for m in METRICS]
+
+
+def leaderboard(runs, title, note):
+    g = group(runs)
+    best = {}
+    for (model, cfg), rs in g.items():
+        if not full_data(cfg) or model not in MODELS:
+            continue
+        s = stat(rs, "top1")[0]
+        if model not in best or s > best[model][0]:
+            best[model] = (s, cfg, rs)
+    if not best:
+        return []
+    rows = []
+    for rank, (model, (s, cfg, rs)) in enumerate(sorted(best.items(), key=lambda kv: -kv[1][0]), 1):
+        params = rs[0].get("params")
+        rows.append([rank, f"**{model}** {MODELS[model]}", short_config(cfg), len(rs)] + metric_row(rs)
+                    + [f"{params:,}" if params else "closed form"])
+    return [f"## {title}", note, "",
+            table(["#", "model", "best config", "seeds"] + HEAD + ["params"], rows), ""]
+
+
+def per_model_tables(runs):
+    out = ["## Every validation config, ranked", "Full training data only (10 descriptions, 100% images).", ""]
+    g = group(runs)
+    for model in MODELS:
+        items = [(cfg, rs) for (m, cfg), rs in g.items() if m == model and full_data(cfg)]
+        if not items:
+            continue
+        items.sort(key=lambda it: -stat(it[1], "top1")[0])
+        rows = [[i, short_config(cfg), len(rs)] + metric_row(rs)
+                + [round(statistics.mean(r["best_epoch"] for r in rs)) if rs[0].get("best_epoch") else "-"]
+                for i, (cfg, rs) in enumerate(items, 1)]
+        out += [f"<details><summary><b>{model}</b> {MODELS[model]} · {len(items)} configs · "
+                f"best top-1 {fmt(stat(items[0][1], 'top1'))}</summary>", "",
+                table(["#", "config", "seeds"] + HEAD + ["best epoch"], rows), "", "</details>", ""]
+    return out
+
+
+def cca_by_pca(runs):
+    cca = [r for r in runs if r["model"] in ("m1", "m2")]
+    if not cca:
+        return []
+    dims = sorted({r["config"]["pca"] for r in cca})
+    rows = []
+    for d in dims:
+        row = [d]
+        for m in ("m1", "m2"):
+            rs = [r for r in cca if r["model"] == m and r["config"]["pca"] == d]
+            if rs:
+                b = max(rs, key=lambda r: r["metrics"]["top1"])
+                row.append(f"{b['metrics']['top1'] * 100:.1f} (k={b['extra']['k_eff']}, reg={b['config']['reg']:g})")
+            else:
+                row.append("-")
+        rows.append(row)
+    return ["## CCA: accuracy vs image PCA dimension (val)", "Best val top-1 over directions k and regularization.", "",
+            table(["image PCA", "m1 descriptions", "m2 attributes"], rows), ""]
+
+
+def ablation_a(runs):
+    g = group(runs)
+    rows = []
+    for model in ("m3", "a1"):
+        items = [(cfg, rs) for (m, cfg), rs in g.items() if m == model and full_data(cfg)]
+        if items:
+            cfg, rs = max(items, key=lambda it: stat(it[1], "top1")[0])
+            rows.append([f"{model} {MODELS[model]}", short_config(cfg), len(rs),
+                         fmt(stat(rs, "top1")), fmt(stat(rs, "seen_top1"))])
+    if len(rows) < 2:
+        return []
+    return ["## Ablation (a): standard vs multi-positive InfoNCE (val)", "",
+            table(["model", "config", "seeds", "unseen top-1", "seen top-1"], rows), ""]
+
+
+def ablation_c(runs):
+    rs_all = [r for r in runs if r["model"] in ("m3", "m5")]
+    pts = defaultdict(list)
+    for r in rs_all:
+        c = r["config"]
+        pts[(r["model"], c["lr"], c["wd"], c["n_desc"], c["img_frac"])].append(r)
+    combos = {(k[0], k[1], k[2]) for k in pts if (k[3], k[4]) != (10, 1.0)}
+    if not combos:
+        return []
+    out = ["## Ablation (c): accuracy vs amount of training text (val top-1)", ""]
+    for model, lr, wd in sorted(combos):
+        rows = []
+        for n in (1, 2, 5, 10):
+            rows.append([n] + [fmt(stat(pts.get((model, lr, wd, n, f), []), "top1")) if pts.get((model, lr, wd, n, f))
+                               else "-" for f in (0.25, 0.5, 1.0)])
+        out += [f"**{model}** {MODELS[model]} (lr={lr:g}, wd={wd:g})", "",
+                table(["descriptions / image", "25% images", "50% images", "100% images"], rows), ""]
+    return out
+
+
+def build_markdown(runs_dir=ROOT / "runs"):
+    runs = load_runs(runs_dir)
+    val = [r for r in runs if r["stage"] == "val"]
+    test = [r for r in runs if r["stage"] == "test"]
+    who = defaultdict(int)
+    for r in runs:
+        who[r["who"]] += 1
+    latest = max((r["time"] for r in runs), default="-")
+    out = ["# Results", "",
+           "_Auto-generated by `tools/make_results.py` from `runs/`. Do not edit by hand._", "",
+           f"{len(runs)} runs ({len(val)} val, {len(test)} test) · latest {latest} · "
+           + ", ".join(f"{w}: {n}" for w, n in sorted(who.items())), ""]
+    if test:
+        out += leaderboard(test, "Test: 50 unseen classes (final)",
+                           "Refit on 150 seen classes, evaluated once. Chance top-1 = 2%.")
+    else:
+        out += ["## Test: 50 unseen classes (final)", "Locked until the FINAL cell runs.", ""]
+    out += leaderboard(val, "Validation leaderboard: 50 val classes",
+                       "Best config per model by mean val top-1. All hyperparameters are chosen here.")
+    out += cca_by_pca(val) + ablation_a(val) + ablation_c(val) + per_model_tables(val)
+    return "\n".join(out).rstrip() + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--runs", type=Path, default=ROOT / "runs")
+    ap.add_argument("--out", type=Path, default=ROOT / "RESULTS.md")
+    ap.add_argument("--stdout", action="store_true")
+    args = ap.parse_args()
+    md = build_markdown(args.runs)
+    if args.stdout:
+        print(md)
+    else:
+        args.out.write_text(md)
+        print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()
