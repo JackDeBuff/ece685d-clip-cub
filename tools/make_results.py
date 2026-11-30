@@ -24,8 +24,10 @@ MODELS = {
     "m6": "Attribute MLP + class-level",
     "a1": "LSTM + multi-positive InfoNCE",
 }
+PROTOCOL = 2   # must match the notebook; older runs (val included test_seen images) are ignored
 METRICS = ["top1", "p50", "r1", "r5", "r10", "seen_top1"]
 HEAD = ["top-1", "P@50", "R@1", "R@5", "R@10", "seen top-1"]
+VAL_METRICS, VAL_HEAD = METRICS[:-1], HEAD[:-1]   # seen accuracy uses test_seen images: test stage only
 
 
 def load_runs(runs_dir):
@@ -33,6 +35,8 @@ def load_runs(runs_dir):
     latest = {}
     for p in sorted(Path(runs_dir).glob("*.json")):
         r = json.loads(p.read_text())
+        if r.get("protocol") != PROTOCOL:
+            continue
         if r["name"] not in latest or r["time"] > latest[r["name"]]["time"]:
             latest[r["name"]] = r
     return list(latest.values())
@@ -79,11 +83,11 @@ def full_data(cfg):
     return c.get("n_desc", 10) == 10 and c.get("img_frac", 1.0) == 1.0
 
 
-def metric_row(rs):
-    return [fmt(stat(rs, m)) for m in METRICS]
+def metric_row(rs, metrics):
+    return [fmt(stat(rs, m)) for m in metrics]
 
 
-def leaderboard(runs, title, note):
+def leaderboard(runs, title, note, metrics, head):
     g = group(runs)
     best = {}
     for (model, cfg), rs in g.items():
@@ -97,10 +101,10 @@ def leaderboard(runs, title, note):
     rows = []
     for rank, (model, (s, cfg, rs)) in enumerate(sorted(best.items(), key=lambda kv: -kv[1][0]), 1):
         params = rs[0].get("params")
-        rows.append([rank, f"**{model}** {MODELS[model]}", short_config(cfg), len(rs)] + metric_row(rs)
+        rows.append([rank, f"**{model}** {MODELS[model]}", short_config(cfg), len(rs)] + metric_row(rs, metrics)
                     + [f"{params:,}" if params else "closed form"])
     return [f"## {title}", note, "",
-            table(["#", "model", "best config", "seeds"] + HEAD + ["params"], rows), ""]
+            table(["#", "model", "best config", "seeds"] + head + ["params"], rows), ""]
 
 
 def per_model_tables(runs):
@@ -111,12 +115,12 @@ def per_model_tables(runs):
         if not items:
             continue
         items.sort(key=lambda it: -stat(it[1], "top1")[0])
-        rows = [[i, short_config(cfg), len(rs)] + metric_row(rs)
+        rows = [[i, short_config(cfg), len(rs)] + metric_row(rs, VAL_METRICS)
                 + [round(statistics.mean(r["best_epoch"] for r in rs)) if rs[0].get("best_epoch") else "-"]
                 for i, (cfg, rs) in enumerate(items, 1)]
         out += [f"<details><summary><b>{model}</b> {MODELS[model]} · {len(items)} configs · "
                 f"best top-1 {fmt(stat(items[0][1], 'top1'))}</summary>", "",
-                table(["#", "config", "seeds"] + HEAD + ["best epoch"], rows), "", "</details>", ""]
+                table(["#", "config", "seeds"] + VAL_HEAD + ["best epoch"], rows), "", "</details>", ""]
     return out
 
 
@@ -140,19 +144,20 @@ def cca_by_pca(runs):
             table(["image PCA", "m1 descriptions", "m2 attributes"], rows), ""]
 
 
-def ablation_a(runs):
+def ablation_a(runs, stage):
+    """Val: unseen (val-class) top-1 only. Test: unseen top-1 and seen top-1 on the held-out seen images."""
     g = group(runs)
     rows = []
     for model in ("m3", "a1"):
         items = [(cfg, rs) for (m, cfg), rs in g.items() if m == model and full_data(cfg)]
         if items:
             cfg, rs = max(items, key=lambda it: stat(it[1], "top1")[0])
-            rows.append([f"{model} {MODELS[model]}", short_config(cfg), len(rs),
-                         fmt(stat(rs, "top1")), fmt(stat(rs, "seen_top1"))])
+            rows.append([f"{model} {MODELS[model]}", short_config(cfg), len(rs), fmt(stat(rs, "top1"))]
+                        + ([fmt(stat(rs, "seen_top1"))] if stage == "test" else []))
     if len(rows) < 2:
         return []
-    return ["## Ablation (a): standard vs multi-positive InfoNCE (val)", "",
-            table(["model", "config", "seeds", "unseen top-1", "seen top-1"], rows), ""]
+    head = ["model", "config", "seeds", "unseen top-1"] + (["seen top-1"] if stage == "test" else [])
+    return [f"## Ablation (a): standard vs multi-positive InfoNCE ({stage})", "", table(head, rows), ""]
 
 
 def ablation_c(runs):
@@ -189,12 +194,15 @@ def build_markdown(runs_dir=ROOT / "runs"):
            + ", ".join(f"{w}: {n}" for w, n in sorted(who.items())), ""]
     if test:
         out += leaderboard(test, "Test: 50 unseen classes (final)",
-                           "Refit on 150 seen classes, evaluated once. Chance top-1 = 2%.")
+                           "Refit on 150 seen classes, evaluated once. Chance top-1 = 2%. "
+                           "Seen top-1: held-out images of the 150 seen classes.", METRICS, HEAD)
+        out += ablation_a(test, "test")
     else:
         out += ["## Test: 50 unseen classes (final)", "Locked until the FINAL cell runs.", ""]
     out += leaderboard(val, "Validation leaderboard: 50 val classes",
-                       "Best config per model by mean val top-1. All hyperparameters are chosen here.")
-    out += cca_by_pca(val) + ablation_a(val) + ablation_c(val) + per_model_tables(val)
+                       "Best config per model by mean val top-1. All hyperparameters are chosen here. "
+                       "Val images are trainval images of the 50 val classes.", VAL_METRICS, VAL_HEAD)
+    out += cca_by_pca(val) + ablation_a(val, "val") + ablation_c(val) + per_model_tables(val)
     return "\n".join(out).rstrip() + "\n"
 
 
