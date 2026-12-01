@@ -92,7 +92,7 @@ def val_choice(val_runs):
     best = {}
     for (model, cfg), rs in group(val_runs).items():
         s0 = [r["metrics"]["top1"] for r in rs if r.get("seed") in (None, 0)]
-        if full_data(cfg) and s0 and (model not in best or s0[0] > best[model][0]):
+        if full_data(cfg) and s0 and (model not in best or (s0[0], cfg) > best[model]):   # ties: larger key
             best[model] = (s0[0], cfg)
     return {m: cfg for m, (_, cfg) in best.items()}
 
@@ -218,7 +218,7 @@ def build_markdown(runs_dir=ROOT / "runs"):
     out += leaderboard(val, "Validation leaderboard: 50 val classes",
                        "Config chosen per model: best seed-0 val top-1 (the rule the notebook uses). "
                        "Val images are trainval images of the 50 val classes.", VAL_METRICS, VAL_HEAD, val_choice(val))
-    out += cca_by_pca(val) + ablation_a(val, "val") + ablation_c(val) + per_model_tables(val)
+    out += cca_by_pca(val) + ablation_a(val, "val", val_choice(val)) + ablation_c(val) + per_model_tables(val)
     return "\n".join(out).rstrip() + "\n"
 
 
