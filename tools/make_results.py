@@ -87,11 +87,25 @@ def metric_row(rs, metrics):
     return [fmt(stat(rs, m)) for m in metrics]
 
 
-def leaderboard(runs, title, note, metrics, head):
+def val_choice(val_runs):
+    """model -> config chosen on validation (seed-0 val top-1, full data); same rule as the notebook."""
+    best = {}
+    for (model, cfg), rs in group(val_runs).items():
+        s0 = [r["metrics"]["top1"] for r in rs if r.get("seed") in (None, 0)]
+        if full_data(cfg) and s0 and (model not in best or s0[0] > best[model][0]):
+            best[model] = (s0[0], cfg)
+    return {m: cfg for m, (_, cfg) in best.items()}
+
+
+def leaderboard(runs, title, note, metrics, head, chosen=None):
+    """Best config per model. With `chosen` (test stage) only the config picked on validation is shown,
+    so a test score never selects anything."""
     g = group(runs)
     best = {}
     for (model, cfg), rs in g.items():
         if not full_data(cfg) or model not in MODELS:
+            continue
+        if chosen is not None and chosen.get(model) != cfg:
             continue
         s = stat(rs, "top1")[0]
         if model not in best or s > best[model][0]:
@@ -144,12 +158,13 @@ def cca_by_pca(runs):
             table(["image PCA", "m1 descriptions", "m2 attributes"], rows), ""]
 
 
-def ablation_a(runs, stage):
+def ablation_a(runs, stage, chosen=None):
     """Val: unseen (val-class) top-1 only. Test: unseen top-1 and seen top-1 on the held-out seen images."""
     g = group(runs)
     rows = []
     for model in ("m3", "a1"):
-        items = [(cfg, rs) for (m, cfg), rs in g.items() if m == model and full_data(cfg)]
+        items = [(cfg, rs) for (m, cfg), rs in g.items() if m == model and full_data(cfg)
+                 and (chosen is None or chosen.get(model) == cfg)]
         if items:
             cfg, rs = max(items, key=lambda it: stat(it[1], "top1")[0])
             rows.append([f"{model} {MODELS[model]}", short_config(cfg), len(rs), fmt(stat(rs, "top1"))]
@@ -195,13 +210,14 @@ def build_markdown(runs_dir=ROOT / "runs"):
     if test:
         out += leaderboard(test, "Test: 50 unseen classes (final)",
                            "Refit on 150 seen classes, evaluated once. Chance top-1 = 2%. "
-                           "Seen top-1: held-out images of the 150 seen classes.", METRICS, HEAD)
-        out += ablation_a(test, "test")
+                           "Seen top-1: held-out images of the 150 seen classes. "
+                           "Only the config chosen on validation is shown.", METRICS, HEAD, val_choice(val))
+        out += ablation_a(test, "test", val_choice(val))
     else:
         out += ["## Test: 50 unseen classes (final)", "Locked until the FINAL cell runs.", ""]
     out += leaderboard(val, "Validation leaderboard: 50 val classes",
-                       "Best config per model by mean val top-1. All hyperparameters are chosen here. "
-                       "Val images are trainval images of the 50 val classes.", VAL_METRICS, VAL_HEAD)
+                       "Config chosen per model: best seed-0 val top-1 (the rule the notebook uses). "
+                       "Val images are trainval images of the 50 val classes.", VAL_METRICS, VAL_HEAD, val_choice(val))
     out += cca_by_pca(val) + ablation_a(val, "val") + ablation_c(val) + per_model_tables(val)
     return "\n".join(out).rstrip() + "\n"
 
