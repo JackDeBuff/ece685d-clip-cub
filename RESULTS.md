@@ -12,8 +12,8 @@ Config chosen per model: best seed-0 val top-1 (the rule the notebook uses). Val
 
 | # | model | best config | seeds | top-1 | P@50 | R@1 | R@5 | R@10 | params |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | **m4** LSTM + MSE (fixed target) | img_frac=1, lr=0.001, n_desc=10, wd=0.0001 | 1 | 61.9 | 43.7 | 1.0 | 4.2 | 8.0 | 1,693,952 |
-| 2 | **m1** PCA + CCA, descriptions | k=64, pca=256, reg=0.1 | 1 | 61.4 | 47.7 | 0.7 | 3.0 | 5.6 | closed form |
+| 1 | **m1** PCA + CCA, descriptions | k=64, pca=256, reg=0.1 | 1 | 61.4 | 47.7 | 0.7 | 3.0 | 5.6 | closed form |
+| 2 | **m4** LSTM + MSE (fixed target) | img_frac=1, lr=0.001, n_desc=10, wd=0 | 3 | 61.1 ± 1.2 | 42.6 ± 1.1 | 1.0 ± 0.0 | 4.1 ± 0.2 | 7.8 ± 0.2 | 1,693,952 |
 | 3 | **m3** LSTM + InfoNCE | img_frac=1, lr=0.0003, n_desc=10, wd=0.01 | 3 | 56.5 ± 1.6 | 45.3 ± 0.6 | 1.2 ± 0.1 | 5.0 ± 0.2 | 8.8 ± 0.4 | 2,874,369 |
 | 4 | **a1** LSTM + multi-positive InfoNCE | img_frac=1, lr=0.0003, n_desc=10, wd=0.01 | 3 | 54.1 ± 1.9 | 45.7 ± 1.0 | 1.0 ± 0.0 | 4.3 ± 0.1 | 7.9 ± 0.1 | 2,874,369 |
 | 5 | **m2** PCA + CCA, attributes | k=32, pca=256, reg=0.7 | 1 | 53.1 | 49.6 | N/A | N/A | N/A | closed form |
@@ -34,7 +34,7 @@ Best val top-1 over directions k and regularization.
 
 | model | config | seeds | unseen top-1 |
 |---|---|---|---|
-| m3 LSTM + InfoNCE | img_frac=1, lr=0.0003, n_desc=10, wd=0.0001 | 1 | 57.7 |
+| m3 LSTM + InfoNCE | img_frac=1, lr=0.0003, n_desc=10, wd=0.01 | 3 | 56.5 ± 1.6 |
 | a1 LSTM + multi-positive InfoNCE | img_frac=1, lr=0.0003, n_desc=10, wd=0.01 | 3 | 54.1 ± 1.9 |
 
 ## Ablation (c): accuracy vs amount of training text (val top-1)
