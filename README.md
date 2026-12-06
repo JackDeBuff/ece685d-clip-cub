@@ -15,6 +15,7 @@ Align bird images, text descriptions and attribute vectors in one shared space, 
 | `figures/` | The figures used in the report |
 | `tools/make_results.py` | Builds `RESULTS.md` from `runs/` |
 | `tools/analysis.py` | Prints the per-class analysis and the other numbers of the report that are not in `RESULTS.md` |
+| `tools/ablation_d.py`, `RESULTS_ABLATION_D.md`, `optional/ablation_d.json` | Ablation (d): linear encoders trained with InfoNCE and MSE |
 | `load_cub.py` | A standalone data loader that checks the data for consistency |
 
 ## Setup
@@ -75,6 +76,7 @@ Then, in the CONFIG cell:
 2. Set `RUN_TEST = True` and run the whole notebook again. Finished runs are skipped. Section 12 refits each model on the 150 seen classes with the setting chosen on validation and evaluates it once on the 50 test classes (17 runs).
 3. Delete `optional/results.json`, set `RUN_OPTIONAL = True` (with `RUN_TEST = True`) and run the notebook once more for section 15.
 4. Run `python tools/make_results.py`.
+5. Run `python tools/ablation_d.py --rerun` for the linear encoders of ablation (d). It takes under a minute and rewrites `RESULTS_ABLATION_D.md`.
 
 The 252 runs took 24 minutes in total on an Apple GPU (MPS), and the optional experiments another 11 minutes. To go back to the stored runs, delete the new `runs/` folder and rename `runs_original` to `runs`.
 
@@ -98,6 +100,7 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 | Combined models, generalized zero-shot | `RESULTS_OPTIONAL.md` |
 | CCA grid and chosen settings | `RESULTS.md`, "Every validation config, ranked" |
 | Standard against multi-positive InfoNCE | `RESULTS.md`, "Ablation (a)" |
+| Linear encoders (nonlinearity or objective) | `RESULTS_ABLATION_D.md`, from `python tools/ablation_d.py` |
 | Per-class differences and error overlap | `python tools/analysis.py` |
 | Numbers quoted in the text (data statistics, confusions, CCA checks) | `python tools/analysis.py --refit` |
 | Published attribute-based results | Xian et al., Tables 3 and 6 |
