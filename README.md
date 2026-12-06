@@ -19,14 +19,15 @@ Align bird images, text descriptions and attribute vectors in one shared space, 
 
 ## Setup
 
+Unzip the code archive, or clone the repository, and work from that folder:
+
 ```bash
-git clone https://github.com/JackDeBuff/ece685d-clip-cub.git
-cd ece685d-clip-cub
+cd ece685d-clip-cub        # the unzipped archive, or: git clone https://github.com/JackDeBuff/ece685d-clip-cub.git
 python -m venv .venv && source .venv/bin/activate
 pip install torch numpy scipy scikit-learn matplotlib pillow jupyter
 ```
 
-- Open the notebook from the root of a git clone. It checks for `.git`, so a zip download will not run.
+- Open the notebook from this folder. It runs the same way from the unzipped archive and from a git clone.
 - CUDA, Apple MPS and CPU all work.
 - The steps below were checked with Python 3.14, PyTorch 2.15, NumPy 2.5, SciPy 1.18, scikit-learn 1.9 and Matplotlib 3.11.
 
@@ -40,7 +41,7 @@ Everything goes under `data/` (ignored by git). The notebook downloads the featu
 
 ## Reproducing the results
 
-All settings are in the CONFIG cell at the top of the notebook. Set `PUSH = False` in every case below, so the notebook does not try to push to this repository.
+All settings are in the CONFIG cell at the top of the notebook. With the default settings the notebook trains nothing and pushes nothing.
 
 ### 1. Tables, from the stored runs
 
@@ -58,7 +59,7 @@ This prints everything in the report that `RESULTS.md` does not hold: the per-cl
 
 ### 2. Figures, from the stored runs
 
-Set `PUSH = False` and run the whole notebook. Every run that already has a file in `runs/` is skipped, so nothing is trained. Section 13 shows the tables, section 14 redraws the figures into `figures/`, and section 15 shows the optional results. This takes a few seconds once the data is downloaded. Set `DOWNLOAD_IMAGES = True` as well to redraw the example-retrieval figure.
+Run the whole notebook with the default settings. Every run that already has a file in `runs/` is skipped, so nothing is trained. Section 13 shows the tables, section 14 redraws the figures into `figures/`, and section 15 shows the optional results. This takes a few seconds once the data is downloaded. Set `DOWNLOAD_IMAGES = True` as well to redraw the example-retrieval figure.
 
 ### 3. Everything, from scratch
 
@@ -70,7 +71,7 @@ mv runs runs_original
 
 Then, in the CONFIG cell:
 
-1. Set `WHO` to your name, `GRID = "all"` and `PUSH = False`, and run the whole notebook. This runs every validation grid (235 runs).
+1. Set `WHO` to your name and `GRID = "all"`, and run the whole notebook. This runs every validation grid (235 runs).
 2. Set `RUN_TEST = True` and run the whole notebook again. Finished runs are skipped. Section 12 refits each model on the 150 seen classes with the setting chosen on validation and evaluates it once on the 50 test classes (17 runs).
 3. Delete `optional/results.json`, set `RUN_OPTIONAL = True` (with `RUN_TEST = True`) and run the notebook once more for section 15.
 4. Run `python tools/make_results.py`.
