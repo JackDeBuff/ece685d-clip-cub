@@ -58,6 +58,8 @@ python tools/analysis.py --refit
 
 This prints everything in the report that `RESULTS.md` does not hold: the per-class comparison of descriptions and attributes, the overlap of their errors, the confusions and retrieval counts, the data statistics, and the two CCA checks (training against validation accuracy of the attribute model, and what a single sentence retrieves). It takes a few seconds and needs the data, which the notebook downloads on its first run. Without `--refit` it prints only the part that comes from the stored test predictions.
 
+The last block (the largest attributes of a class) needs the attribute names, which are in `attributes.txt` at the top level of the CUB archive. The notebook does not unpack that file, so the script reads it from the start of the archive with `curl` (a few kilobytes, nothing is saved). If `data/CUB_200_2011/attributes.txt` exists, it is used instead.
+
 ### 2. Figures, from the stored runs
 
 Run the whole notebook with the default settings. Every run that already has a file in `runs/` is skipped, so nothing is trained. Section 13 shows the tables, section 14 redraws the figures into `figures/`, and section 15 shows the optional results. This takes a few seconds once the data is downloaded. Set `DOWNLOAD_IMAGES = True` as well to redraw the example-retrieval figure.
@@ -94,7 +96,7 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 |---|---|
 | Model table (trainable parameters) | `RESULTS.md`, "Validation leaderboard", last column (the counts during model selection; the test table has the counts of the final refit) |
 | Top-1, P@50 and Recall@K tables | `RESULTS.md`, "Test: 50 unseen classes (final)" and "Validation leaderboard" |
-| Overview of the test results on the three tasks (Figure 1) | Drawn in LaTeX (TikZ) in the report source, with no image file; values from `RESULTS.md`, "Test: 50 unseen classes (final)" (top-1, P@50 and Recall@1, mean and standard deviation over three seeds) |
+| Overview of the test results on the three tasks (Figure 1) | `figures/overview_figure.tex`, drawn in LaTeX (TikZ) with no image file (`pdflatex overview_figure.tex`); values from `RESULTS.md`, "Test: 50 unseen classes (final)" (top-1, P@50 and Recall@1, mean and standard deviation over three seeds) |
 | Accuracy against PCA components | `figures/acc_vs_pca.png` |
 | Accuracy against the amount of training text | `figures/acc_vs_text.png`; numbers in `RESULTS.md`, "Ablation (c)" |
 | Example retrievals, warbler confusion | `figures/retrievals.png`, `figures/confusion_similar.png` |
@@ -104,8 +106,8 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 | Best epochs per seed, refit epochs, ranges over the grids, temperatures | `python tools/analysis.py`, "Settings chosen on validation" |
 | Standard against multi-positive InfoNCE | `RESULTS.md`, "Ablation (a)" |
 | Linear encoders (nonlinearity or objective) | `RESULTS_ABLATION_D.md`, from `python tools/ablation_d.py` |
-| Per-class differences and error overlap | `python tools/analysis.py` |
-| Numbers quoted in the text (data statistics, confusions, CCA checks) | `python tools/analysis.py --refit` |
+| Per-class differences, the warblers and sparrows, and error overlap | `python tools/analysis.py` |
+| Numbers quoted in the text (data statistics, confusions, CCA checks, largest attributes of a class) | `python tools/analysis.py --refit` |
 | Published attribute-based results | Xian et al., Tables 3 and 6 of the 2020 revision (arXiv:1707.00600v4), which reports results on Proposed Split version 2.0. The 2019 journal version has the numbers of the earlier split |
 
 ## Rules from the handout

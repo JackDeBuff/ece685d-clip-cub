@@ -112,6 +112,17 @@ for d, a in (("m3", "m6"), ("m1", "m2")):
     rows = [[bird(test_classes[i]), f"{pc[d][i]:.0f}", f"{pc[a][i]:.0f}"] for i in list(order[::-1][:6]) + list(order[:6])]
     table(["Test class (six largest gaps each way)", "Descriptions", "Attributes"], rows)
 
+head("Ablation (b): the test warblers and sparrows (seed average)")
+group = np.array([c.split("_")[-1] in ("Warbler", "Sparrow") for c in test_classes])
+print(f"  {int(group.sum())} of the {len(test_classes)} test classes are warblers or sparrows")
+rows = []
+for d, a in (("m3", "m6"), ("m1", "m2")):
+    gap = (pc[d] - pc[a])[group]
+    rows.append([f"{NAMES[d]} against {NAMES[a]}", int((gap > 0).sum()), int((gap < 0).sum()), int((gap == 0).sum()),
+                 f"{pc[d][group].mean():.1f}", f"{pc[a][group].mean():.1f}", f"{pc[d][~group].mean():.1f}", f"{pc[a][~group].mean():.1f}"])
+table(["Pair", "Descriptions better", "Attributes better", "Tied", "Descriptions, these classes", "Attributes, these classes",
+       "Descriptions, other classes", "Attributes, other classes"], rows)
+
 head("Ablation (b): overlap of errors, in % of the test images")
 rows = []
 for d, a in PAIRS:
@@ -243,9 +254,34 @@ head("Largest attributes of one class")
 candidates = [ROOT / "data" / "CUB_200_2011" / "attributes.txt", ROOT / "data" / "attributes.txt",
               ROOT / "data" / "CUB_200_2011" / "CUB_200_2011" / "attributes" / "attributes.txt"]
 names_file = next((p for p in candidates if p.exists()), None)
-if names_file is None:
-    print("  skipped: the attribute names (attributes.txt, at the top level of the CUB archive) are not under data/")
+if names_file is not None:
+    names_text = names_file.read_text()
 else:
-    attribute_names = [line.strip().split(" ", 1)[1] for line in open(names_file)]
+    # The notebook unpacks only the photographs of the CUB archive. attributes.txt is the first entry of that
+    # archive, so we read it from the start of the download and stop there (a few kilobytes, not the whole
+    # 1.1 GB). Nothing is saved. curl is used since the Caltech server refuses Python's downloader (403).
+    import subprocess
+    import tarfile
+    names_text = None
+    try:
+        curl = subprocess.Popen(["curl", "-L", "--fail", "-sS", "--max-time", "60", ns["CUB_URL"]],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            with tarfile.open(fileobj=curl.stdout, mode="r|gz") as archive:
+                first = archive.next()
+                if first is not None and first.name == "attributes.txt":
+                    names_text = archive.extractfile(first).read().decode()
+        finally:
+            curl.kill()
+            curl.wait()
+    except Exception as error:
+        print(f"  could not read the attribute names from the CUB archive: {error}")
+    if names_text is not None:
+        print("  (attribute names read from the first entry of the CUB archive)")
+if names_text is None:
+    print("  skipped: put attributes.txt (at the top level of the CUB archive) in data/CUB_200_2011/ to print this")
+else:
+    attribute_names = [line.strip().split(" ", 1)[1] for line in names_text.splitlines() if line.strip()]
+    assert len(attribute_names) == ns["ATT"].shape[1]
     top = np.argsort(-ns["ATT"][cls("Yellow_headed_Blackbird")])[:8]
     print("  Yellow-headed Blackbird, eight largest entries of its attribute vector: " + ", ".join(attribute_names[i] for i in top))

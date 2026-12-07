@@ -1,0 +1,63 @@
+% Figure 1 of the report: test results on the three tasks (mean and standard deviation over three seeds).
+% The values are the ones in RESULTS.md, "Test: 50 unseen classes (final)": top-1, P@50 and Recall@1.
+% Compile with:  pdflatex overview_figure.tex
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{times}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize,
+  winline/.style={line width=0.9pt, blue!65!black},
+  windot/.style={circle, fill=blue!65!black, inner sep=1.7pt},
+  othline/.style={line width=0.6pt, black!45},
+  othdot/.style={circle, fill=black!45, inner sep=1.2pt}]
+\def\rowh{0.27}
+\def\pw{3.2}
+% #1 panel offset, #2 axis minimum, #3 axis maximum, #4 row, #5 mean, #6 standard deviation, #7 win or oth
+\def\rk#1#2#3#4#5#6#7{%
+  \pgfmathsetmacro{\xm}{#1+(#5-#2)/(#3-#2)*\pw}
+  \pgfmathsetmacro{\xs}{(#6)/(#3-#2)*\pw}
+  \pgfmathsetmacro{\yy}{-#4*\rowh}
+  \draw[#7line] (\xm-\xs,\yy) -- (\xm+\xs,\yy);
+  \node[#7dot] at (\xm,\yy) {};}
+% #1 panel offset, #2 axis minimum, #3 axis maximum, #4 title, #5 ticks
+\def\panel#1#2#3#4#5{%
+  \foreach \r in {0,...,6} \draw[black!12] (#1,-\r*\rowh) -- (#1+\pw,-\r*\rowh);
+  \draw[black!60] (#1,-6.75*\rowh) -- (#1+\pw,-6.75*\rowh);
+  \foreach \t in {#5} {
+    \pgfmathsetmacro{\xt}{#1+(\t-#2)/(#3-#2)*\pw}
+    \draw[black!60] (\xt,-6.75*\rowh) -- (\xt,-6.75*\rowh-0.07);
+    \node[anchor=north, inner sep=1.5pt] at (\xt,-6.75*\rowh-0.07) {\t};}
+  \node[anchor=south, inner sep=1pt] at (#1+0.5*\pw,0.24) {\textbf{#4}};}
+\foreach \name [count=\r from 0] in {CCA (descriptions), CCA (attributes), LSTM + InfoNCE, LSTM + MSE, BoW + InfoNCE, Attribute MLP, LSTM + multi-positive}
+  \node[anchor=east, inner sep=1pt] at (-0.2,-\r*\rowh) {\name};
+% recognition: test top-1
+\panel{0}{46}{62}{Recognition: top-1 (\%)}{50,55,60}
+\rk{0}{46}{62}{0}{58.8}{0}{win}
+\node[anchor=west, inner sep=1pt, blue!65!black] at (2.70,0) {\textbf{58.8}};
+\rk{0}{46}{62}{1}{50.2}{0}{oth}
+\rk{0}{46}{62}{2}{53.5}{2.3}{oth}
+\rk{0}{46}{62}{3}{57.0}{1.5}{oth}
+\rk{0}{46}{62}{4}{50.9}{2.5}{oth}
+\rk{0}{46}{62}{5}{56.0}{1.4}{oth}
+\rk{0}{46}{62}{6}{51.2}{2.2}{oth}
+% class retrieval: test P@50
+\panel{3.75}{36}{56}{Class retrieval: P@50 (\%)}{40,45,50,55}
+\rk{3.75}{36}{56}{0}{46.0}{0}{oth}
+\rk{3.75}{36}{56}{1}{50.5}{0}{oth}
+\rk{3.75}{36}{56}{2}{47.7}{1.2}{oth}
+\rk{3.75}{36}{56}{3}{39.6}{1.4}{oth}
+\rk{3.75}{36}{56}{4}{46.1}{1.1}{oth}
+\rk{3.75}{36}{56}{5}{53.3}{1.0}{win}
+\node[anchor=east, inner sep=3pt, blue!65!black] at (6.358,-5*\rowh) {\textbf{53.3}};
+\rk{3.75}{36}{56}{6}{47.7}{0.5}{oth}
+% instance retrieval: test Recall@1
+\panel{7.5}{0.5}{1.3}{Instance retrieval: Recall@1 (\%)}{0.6,0.8,1.0,1.2}
+\rk{7.5}{0.5}{1.3}{0}{0.67}{0}{oth}
+\node[anchor=west, inner sep=1pt, fill=white, text=black!55] at (7.6,-1*\rowh) {not defined};
+\rk{7.5}{0.5}{1.3}{2}{1.17}{0.06}{win}
+\node[anchor=east, inner sep=3pt, blue!65!black] at (9.94,-2*\rowh) {\textbf{1.17}};
+\rk{7.5}{0.5}{1.3}{3}{0.92}{0.03}{oth}
+\rk{7.5}{0.5}{1.3}{4}{0.88}{0.08}{oth}
+\node[anchor=west, inner sep=1pt, fill=white, text=black!55] at (7.6,-5*\rowh) {not defined};
+\rk{7.5}{0.5}{1.3}{6}{0.94}{0.04}{oth}
+\end{tikzpicture}
+\end{document}
