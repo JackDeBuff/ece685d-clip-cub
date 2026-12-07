@@ -94,6 +94,7 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 |---|---|
 | Model table (trainable parameters) | `RESULTS.md`, "Test: 50 unseen classes (final)", last column |
 | Top-1, P@50 and Recall@K tables | `RESULTS.md`, "Test: 50 unseen classes (final)" and "Validation leaderboard" |
+| Overview of the test results on the three tasks (Figure 1) | Drawn in LaTeX (TikZ) in the report source, with no image file; values from `RESULTS.md`, "Test: 50 unseen classes (final)" (top-1, P@50 and Recall@1, mean and standard deviation over three seeds) |
 | Accuracy against PCA components | `figures/acc_vs_pca.png` |
 | Accuracy against the amount of training text | `figures/acc_vs_text.png`; numbers in `RESULTS.md`, "Ablation (c)" |
 | Example retrievals, warbler confusion | `figures/retrievals.png`, `figures/confusion_similar.png` |
