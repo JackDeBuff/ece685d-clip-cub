@@ -97,6 +97,7 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 | Accuracy against PCA components | `figures/acc_vs_pca.png` |
 | Accuracy against the amount of training text | `figures/acc_vs_text.png`; numbers in `RESULTS.md`, "Ablation (c)" |
 | Example retrievals, warbler confusion | `figures/retrievals.png`, `figures/confusion_similar.png` |
+| Validation curves, per-class scatter (appendix) | `figures/val_curves.png`, `figures/desc_vs_attr.png` |
 | Combined models, generalized zero-shot | `RESULTS_OPTIONAL.md` |
 | CCA grid and chosen settings | `RESULTS.md`, "Every validation config, ranked" |
 | Standard against multi-positive InfoNCE | `RESULTS.md`, "Ablation (a)" |
