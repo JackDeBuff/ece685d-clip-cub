@@ -61,10 +61,10 @@ def stat(rs, metric):
     return statistics.mean(vals), (statistics.stdev(vals) if len(vals) > 1 else 0.0)
 
 
-def fmt(s):
+def fmt(s, digits=1):
     if s is None:
         return "N/A"
-    return f"{s[0]:.1f} ± {s[1]:.1f}" if s[1] else f"{s[0]:.1f}"
+    return f"{s[0]:.{digits}f} ± {s[1]:.{digits}f}" if s[1] else f"{s[0]:.{digits}f}"
 
 
 def short_config(cfg):
@@ -84,7 +84,8 @@ def full_data(cfg):
 
 
 def metric_row(rs, metrics):
-    return [fmt(stat(rs, m)) for m in metrics]
+    # recall values are around 1%, so they need two decimals to be readable
+    return [fmt(stat(rs, m), 2 if m in ("r1", "r5", "r10") else 1) for m in metrics]
 
 
 def val_choice(val_runs):
@@ -122,14 +123,18 @@ def leaderboard(runs, title, note, metrics, head, chosen=None):
 
 
 def per_model_tables(runs):
-    out = ["## Every validation config, ranked", "Full training data only (10 descriptions, 100% images).", ""]
+    chosen = val_choice(runs)
+    out = ["## Every validation config, ranked",
+           "Full training data only (10 descriptions, 100% images). Ranked by the mean over the seeds that were run. "
+           "The config marked ✔ is the chosen one: it is picked by seed-0 top-1 alone and then run with two more seeds, "
+           "so its three-seed mean can rank below a config that has only its seed-0 run.", ""]
     g = group(runs)
     for model in MODELS:
         items = [(cfg, rs) for (m, cfg), rs in g.items() if m == model and full_data(cfg)]
         if not items:
             continue
         items.sort(key=lambda it: -stat(it[1], "top1")[0])
-        rows = [[i, short_config(cfg), len(rs)] + metric_row(rs, VAL_METRICS)
+        rows = [[i, short_config(cfg) + (" ✔" if chosen.get(model) == cfg else ""), len(rs)] + metric_row(rs, VAL_METRICS)
                 + [round(statistics.mean(r["best_epoch"] for r in rs)) if rs[0].get("best_epoch") else "-"]
                 for i, (cfg, rs) in enumerate(items, 1)]
         out += [f"<details><summary><b>{model}</b> {MODELS[model]} · {len(items)} configs · "

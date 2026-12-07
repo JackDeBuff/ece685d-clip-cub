@@ -18,6 +18,7 @@ import io
 import json
 import os
 import statistics as st
+import sys
 from math import comb
 from pathlib import Path
 
@@ -69,6 +70,32 @@ pred = {m: [np.array(r["test_outputs"]["pred"]) for r in TEST[m]] for m in ORDER
 test_classes = sorted(TEST["m3"][0]["per_class_top1"])
 pc = {m: np.mean([[r["per_class_top1"][c] for c in test_classes] for r in TEST[m]], axis=0) * 100 for m in ORDER}
 print(f"{len(y)} test images, {len(test_classes)} test classes, {sum(len(v) for v in TEST.values())} test runs")
+
+head("Settings chosen on validation")
+sys.path.insert(0, str(ROOT / "tools"))
+import make_results  # noqa: E402  (the same selection rule as RESULTS.md and the notebook)
+
+val = [r for r in runs if r["stage"] == "val"]
+chosen = make_results.val_choice(val)
+full = lambda r: r["config"].get("n_desc", 10) == 10 and r["config"].get("img_frac", 1.0) == 1.0
+rows, all_tau = [], []
+for m in ORDER:
+    mine = [r for r in val if r["model"] == m and full(r)]
+    picked = sorted([r for r in mine if make_results.config_key(r) == chosen[m]], key=lambda r: r["seed"] or 0)
+    seed0 = [100 * r["metrics"]["top1"] for r in mine if r.get("seed") in (None, 0)]
+    setting = ", ".join(f"{k}={v:g}" for k, v in json.loads(chosen[m]).items() if k not in ("n_desc", "img_frac"))
+    taus = [r["extra"]["final_tau"] for r in TEST[m] if r.get("extra") and r["extra"].get("final_tau")]
+    all_tau += taus
+    rows.append([NAMES[m], setting, ", ".join(str(r["best_epoch"]) for r in picked) if picked[0].get("best_epoch") else "-",
+                 TEST[m][0]["config"].get("epochs", "-"), f"{min(seed0):.1f} to {max(seed0):.1f} ({len(seed0)})",
+                 span(taus, 3) if taus else "-"])
+table(["Model", "Chosen setting", "Best epochs (seeds 0, 1, 2)", "Refit epochs", "Seed-0 val top-1 over the grid (settings)",
+       "Temperature after the test runs"], rows)
+for m in ("m1", "m2"):
+    at256 = [100 * r["metrics"]["top1"] for r in val if r["model"] == m and r["config"]["pca"] == 256]
+    print(f"  {NAMES[m]} at 256 image PCA components: {min(at256):.1f} to {max(at256):.1f} over {len(at256)} settings")
+print(f"  temperature over the {len(all_tau)} test runs of the {sum(1 for r in rows if r[-1] != '-')} models that have one: "
+      f"{min(all_tau):.3f} to {max(all_tau):.3f}")
 
 head("Ablation (a): multi-positive minus standard InfoNCE, per seed (0 / 1 / 2)")
 for key, label in (("top1", "unseen top-1"), ("seen_top1", "seen top-1")):
@@ -186,7 +213,7 @@ for name, idx in (("model selection, 100 classes", V["fit_idx"]), ("final refit,
     others = np.mean([255 * (n[c] - 1) / (N - 1) for c in Y[idx]])
     none = np.mean([comb(N - n[c], 255) / comb(N - 1, 255) for c in Y[idx]])
     print(f"  {name}: {others:.1f} other images of the same species on average, {100 * others / 255:.2f}% of the negatives; "
-          f"{100 * none:.0f}% of images have none")
+          f"{100 * none:.0f}% of images have none, so {100 * (1 - none):.0f}% have at least one")
 
 head("CCA checks")
 unit = lambda a: a / np.linalg.norm(a, axis=1, keepdims=True)
@@ -211,3 +238,14 @@ for s in range(0, len(sen), 4096):
     right += int((Y[E][top] == Y[E][eo[s:s + 4096]]).sum())
 print(f"  CCA (descriptions), single-sentence queries on test: the top image is the sentence's own image {100 * own / len(sen):.2f}, "
       f"an image of the right species {100 * right / len(sen):.1f}")
+
+head("Largest attributes of one class")
+candidates = [ROOT / "data" / "CUB_200_2011" / "attributes.txt", ROOT / "data" / "attributes.txt",
+              ROOT / "data" / "CUB_200_2011" / "CUB_200_2011" / "attributes" / "attributes.txt"]
+names_file = next((p for p in candidates if p.exists()), None)
+if names_file is None:
+    print("  skipped: the attribute names (attributes.txt, at the top level of the CUB archive) are not under data/")
+else:
+    attribute_names = [line.strip().split(" ", 1)[1] for line in open(names_file)]
+    top = np.argsort(-ns["ATT"][cls("Yellow_headed_Blackbird")])[:8]
+    print("  Yellow-headed Blackbird, eight largest entries of its attribute vector: " + ", ".join(attribute_names[i] for i in top))

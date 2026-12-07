@@ -92,7 +92,7 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 
 | Report item | Source |
 |---|---|
-| Model table (trainable parameters) | `RESULTS.md`, "Test: 50 unseen classes (final)", last column |
+| Model table (trainable parameters) | `RESULTS.md`, "Validation leaderboard", last column (the counts during model selection; the test table has the counts of the final refit) |
 | Top-1, P@50 and Recall@K tables | `RESULTS.md`, "Test: 50 unseen classes (final)" and "Validation leaderboard" |
 | Overview of the test results on the three tasks (Figure 1) | Drawn in LaTeX (TikZ) in the report source, with no image file; values from `RESULTS.md`, "Test: 50 unseen classes (final)" (top-1, P@50 and Recall@1, mean and standard deviation over three seeds) |
 | Accuracy against PCA components | `figures/acc_vs_pca.png` |
@@ -100,12 +100,13 @@ The CCA models are deterministic: rerun on a second machine, the attribute grid 
 | Example retrievals, warbler confusion | `figures/retrievals.png`, `figures/confusion_similar.png` |
 | Validation curves, per-class scatter (appendix) | `figures/val_curves.png`, `figures/desc_vs_attr.png` |
 | Combined models, generalized zero-shot | `RESULTS_OPTIONAL.md` |
-| CCA grid and chosen settings | `RESULTS.md`, "Every validation config, ranked" |
+| CCA grid and chosen settings | `RESULTS.md`, "Every validation config, ranked" (the chosen config is marked ✔) |
+| Best epochs per seed, refit epochs, ranges over the grids, temperatures | `python tools/analysis.py`, "Settings chosen on validation" |
 | Standard against multi-positive InfoNCE | `RESULTS.md`, "Ablation (a)" |
 | Linear encoders (nonlinearity or objective) | `RESULTS_ABLATION_D.md`, from `python tools/ablation_d.py` |
 | Per-class differences and error overlap | `python tools/analysis.py` |
 | Numbers quoted in the text (data statistics, confusions, CCA checks) | `python tools/analysis.py --refit` |
-| Published attribute-based results | Xian et al., Tables 3 and 6 |
+| Published attribute-based results | Xian et al., Tables 3 and 6 of the 2020 revision (arXiv:1707.00600v4), which reports results on Proposed Split version 2.0. The 2019 journal version has the numbers of the earlier split |
 
 ## Rules from the handout
 
